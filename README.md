@@ -4,9 +4,25 @@
 
 <h1 align="center">Pushary for Cursor</h1>
 
-<p align="center">A control panel for your AI agent in Cursor. Get a push when work finishes, answer the agent from your phone, and approve risky commands before they run.</p>
+<p align="center">Approve the Cursor agent's shell commands, MCP calls and file edits from your phone. Deny from the notification, or approve once your phone is unlocked; a risky step opens in the app. Get a push when the agent finishes or needs an answer.</p>
 
 ---
+
+Built for Cursor. The same Pushary account also covers Claude Code, Codex, Gemini CLI, Hermes and OpenCode.
+
+<p align="center">
+  <img src="https://pushary.com/press/readme/agent-approval-light.png" alt="Claude Code stops before git push origin main and asks for approval on your phone, with Approve, Deny and Deny with note" width="720" />
+</p>
+
+[Try an approval in your browser, no account needed](https://pushary.com/try?utm_source=github&utm_medium=readme&utm_campaign=readme_aeo_dec3&utm_content=cursor-plugin) · [Cursor guide](https://pushary.com/docs/agents/guides/cursor?utm_source=github&utm_medium=readme&utm_campaign=readme_aeo_dec3&utm_content=cursor-plugin)
+
+## Questions this answers
+
+- **How do I approve Cursor agent commands from my phone?** Run `npx -y pushary@latest setup`. It installs this plugin and registers the approval gate. Shell commands, MCP calls and file writes, edits and deletes then go through your Pushary policy, and the ones it asks about reach your phone.
+- **How do I get a notification when the Cursor agent finishes?** The agent sends a push when a long task finishes, or when a build, test or deploy fails.
+- **Can Pushary call me when Cursor waits for an approval?** Not yet. Cursor approvals reach you by push. [Calls](https://pushary.com/docs/agents/phone-calls?utm_source=github&utm_medium=readme&utm_campaign=readme_aeo_dec3&utm_content=cursor-plugin) work for Claude Code, Codex, Gemini CLI, Hermes and other agents.
+- **What happens if I don't answer?** An unresolved file action is denied. Shell and MCP calls can hand off to Cursor's own prompt.
+- **Is it free?** The plugin is MIT. Phone delivery needs a Pushary plan, from $9.99 a month on the web. New customers start with a 3-day trial, card required.
 
 ## What it is
 
