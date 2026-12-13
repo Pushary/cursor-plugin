@@ -64,6 +64,14 @@ describe('what the gate was asked about', () => {
     assert.equal(describeRequest({ command: 'git push' }).toolName, 'Bash')
   })
 
+  it('hides an unknown long token in the command head and keeps ordinary heads readable', () => {
+    const token = 'Zq7Xk2Lm9Pw4Rt6Yv8Bn3Hc5Jd1Fg0Sa2Qe4Wr6Ty8Ui'
+    assert.equal(describeRequest({ command: `./bin/fetch ${token} --verbose` }).toolTarget, './bin/fetch [redacted]')
+    assert.equal(describeRequest({ command: `MYAPP_AUTH=${token} node run.js` }).toolTarget.includes(token), false)
+    assert.equal(describeRequest({ command: 'git push origin main' }).toolTarget, 'git push')
+    assert.equal(describeRequest({ command: 'cat /Users/you/Developer/project/scripts/deploy' }).toolTarget, 'cat /Users/you/Developer/project/scripts/deploy')
+  })
+
   /**
    * `beforeMCPExecution` is registered with NO matcher, so every MCP call in the
    * editor reaches this gate, ours included. Gating our own tools deadlocks: the

@@ -2,7 +2,7 @@
 // Pushary Cursor hooks: server policy, fenced phone approvals, and lifecycle telemetry.
 // Dependency-free for marketplace installs. Regenerate agent-hooks/data after edits.
 
-import { redactSecrets, redactSecretsDeep } from './redaction.mjs'
+import { redactSecrets, redactSecretsDeep, redactSecretsForDisplay } from './redaction.mjs'
 export { redactSecrets } from './redaction.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { homedir, hostname } from 'node:os'
@@ -421,7 +421,7 @@ const scopeFromVerdict = (verdict) => ({
   scopeReason: withinCap(verdict?.scopeReason, BLOCKER_MAX),
 })
 
-const commandHead = (command) => command.trim().split(/\s+/).slice(0, 2).join(' ').slice(0, TOOL_TARGET_MAX)
+const commandHead = (command) => redactSecretsForDisplay(command.trim().split(/\s+/).slice(0, 2).join(' ')).slice(0, TOOL_TARGET_MAX)
 
 const askArgs = (request, project, ident) => ({
   question: `${request.prompt}\n\n${redactSecrets(request.display)}`,

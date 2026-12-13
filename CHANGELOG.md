@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.21
+
+- The Cursor gate hides long random tokens in the command head it sends with an approval, not only in the command body. Before, when the server sent back no command of its own, the first two words of the command went out whole, so a 44-character token after a script name reached Pushary in that field. `git push` and long plain paths are unchanged.
+
 ## 0.2.20
 
 - The Cursor gate hides 32-character hex keys and base64url tokens (letters, digits, `-` and `_`) in the command it sends to your phone. Before, a 32-character hex key was sent whole every time and a 43-character base64url token most of the time. Ordinary names, UUIDs and timestamps stay readable.
