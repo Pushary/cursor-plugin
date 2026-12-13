@@ -60,6 +60,16 @@ const URL_SAFE_RUN = /[A-Za-z0-9_-]{20,}/g;
 const URL_SAFE_SEPARATOR = /[-_]/;
 const UPPER_CASE_WORD_PIECE = /^([A-Z]{3,})[0-9]*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SEPARATED_UUID = /(?<![A-Za-z0-9])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![A-Za-z0-9])/gi;
+const SEPARATED_TIMESTAMP = /(?<![A-Za-z0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}[-_][0-9]{2}[-_][0-9]{2}(?:[-_][0-9]{1,9})?Z?(?![A-Za-z0-9])/g;
+const READABLE_IDENTIFIERS = [SEPARATED_UUID, SEPARATED_TIMESTAMP];
+const URL_SAFE_EDGE_SEPARATORS = /^[-_]+|[-_]+$/g;
+const SENT_HEX_DIGEST_RUN = /(?<=^|[^A-Za-z0-9]|\\[nrt])[0-9a-f]{32,}(?![A-Za-z0-9])/gi;
+const ESCAPE_SEQUENCES = [
+    { introducer: '\\', tail: /^[nrt]/ },
+    { introducer: '%', tail: /^[0-9A-Fa-f]{2}/ },
+];
+const SENT_URL_SAFE_OPAQUE_MIN_LENGTH = 20;
 const HEX_DIGEST = /^[0-9a-f]{32,}$/i;
 const FILE_EXTENSION_AHEAD = /^\.[A-Za-z][A-Za-z0-9]{0,6}(?![A-Za-z0-9])/;
 const PATH_SEPARATOR = '/';
@@ -212,11 +222,38 @@ const displayedUrlSafeRun = (run) => {
     return stretchLooksLikeASecret(pieces) ? DISPLAYED_REDACTION : run;
 };
 const redactOpaqueStretchesForDisplay = (text) => text.replace(URL_SAFE_RUN, displayedUrlSafeRun).replace(BASE64_ALPHABET_RUN, displayedOpaqueRun);
+const urlSafeRunWithoutReadableIdentifiers = (run) => {
+    const rest = READABLE_IDENTIFIERS.reduce((remaining, identifier) => remaining.replace(identifier, ''), run);
+    return rest === run ? run : rest.replace(URL_SAFE_EDGE_SEPARATORS, '');
+};
+const isOpaqueUrlSafePiece = (piece) => !urlSafePieceReadsAsAName(piece);
+const isMostlyOpaqueUrlSafeRun = (run) => URL_SAFE_SEPARATOR.test(run)
+    && mixesCharacterClasses(run)
+    && run.split(URL_SAFE_SEPARATOR).filter(isOpaqueUrlSafePiece).join('').length >= SENT_URL_SAFE_OPAQUE_MIN_LENGTH;
+const sentUrlSafeRunJudgedWhole = (run) => {
+    const judged = urlSafeRunWithoutReadableIdentifiers(run);
+    const hidden = displayedUrlSafeRun(judged) !== judged || isMostlyOpaqueUrlSafeRun(judged);
+    return hidden ? DISPLAYED_REDACTION : run;
+};
+const escapeTailLength = (run, offset, text) => {
+    const introducer = text.charAt(offset - 1);
+    const sequence = ESCAPE_SEQUENCES.find(candidate => candidate.introducer === introducer);
+    return sequence?.tail.exec(run)?.[0].length ?? 0;
+};
+const sentUrlSafeRun = (run, offset, text) => {
+    const tailLength = escapeTailLength(run, offset, text);
+    return run.slice(0, tailLength) + sentUrlSafeRunJudgedWhole(run.slice(tailLength));
+};
+const sentHexDigestRun = (run) => (hasLetter(run) && hasDigit(run) ? DISPLAYED_REDACTION : run);
+const redactOpaqueTokensForSending = (text) => text
+    .replace(URL_SAFE_RUN, sentUrlSafeRun)
+    .replace(SENT_HEX_DIGEST_RUN, sentHexDigestRun)
+    .replace(HIGH_ENTROPY_RULE.pattern, HIGH_ENTROPY_RULE.replacement);
 const applyRedactionRules = (rules, text) => rules.reduce((acc, rule) => acc.replace(rule.pattern, rule.replacement), text);
 export const redactSecrets = (text) => applyRedactionRules(SECRET_REDACTION_RULES, text);
 export const containsCredentialToken = (text) => applyRedactionRules(CREDENTIAL_TOKEN_RULES, text) !== text;
 export const redactSecretsFromContent = (text) => applyRedactionRules(CUT_OFF_TEXT_REDACTION_RULES, text);
-export const redactSecretsDeep = (text) => redactSecrets(text).replace(HIGH_ENTROPY_RULE.pattern, HIGH_ENTROPY_RULE.replacement);
+export const redactSecretsDeep = (text) => redactOpaqueTokensForSending(redactSecrets(text));
 export const redactSecretsForDisplay = (text) => redactOpaqueStretchesForDisplay(redactSecrets(text));
 const REDACTION_MARK = '[redacted';
 export const textCarriesARedaction = (text) => text.includes(REDACTION_MARK);
