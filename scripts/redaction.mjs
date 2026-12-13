@@ -257,3 +257,6 @@ export const redactSecretsDeep = (text) => redactOpaqueTokensForSending(redactSe
 export const redactSecretsForDisplay = (text) => redactOpaqueStretchesForDisplay(redactSecrets(text));
 const REDACTION_MARK = '[redacted';
 export const textCarriesARedaction = (text) => text.includes(REDACTION_MARK);
+const CUT_REDACTION_MARK_STARTS = Array.from({ length: REDACTION_MARK.length - 1 }, (_, index) => REDACTION_MARK.slice(0, index + 1));
+const textEndsInACutRedactionMark = (text) => CUT_REDACTION_MARK_STARTS.some(start => text.endsWith(start));
+export const toolTargetCarriesARedaction = (target) => textCarriesARedaction(target) || textEndsInACutRedactionMark(target);
