@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.26
+
+- The gate hides `mysql -pVALUE` passwords and `redis-cli -a` / `--pass` passwords before an approval leaves the machine.
+
+## 0.2.25
+
+- The gate reads PowerShell commands the way Windows runs them: a rule stops at a lone carriage return, and `git.exe` and `bash.exe` are refused like `git` and `bash`.
+
+## 0.2.24
+
+- The gate hides the password in more curl commands before an approval leaves the machine: after an email address, an empty user or `--user=`, and in every user flag of a command, not only the first.
+
+## 0.2.23
+
+- The gate hides more secrets before an approval leaves the machine: passwords after `PASS=`, `AUTH=` and `PASSPHRASE=`, keys of 32 to 39 letters and digits, and JSON web tokens, which it now spots in linear time on long text.
+
 ## 0.2.22
 
 - Hiding a password inside a URL no longer slows down on long text made of short hyphen-joined words. Before, a few hundred kilobytes of such text could hold the gate for seconds. URL schemes longer than 64 characters with no `.`, `+` or `-` are no longer checked for a password; no registered scheme is that long.

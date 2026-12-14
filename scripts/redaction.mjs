@@ -48,14 +48,52 @@ const redactJwtsInDottedRun = (run) => {
     }
     return rebuiltSegments.join(JWT_SEGMENT_SEPARATOR);
 };
-const CREDENTIAL_NAME = String.raw `(?:authorization|secret|token|password|passwd|api[_-]?key|access[_-]?key|client[_-]?secret|private[_-]?key)["']?`;
-const CREDENTIAL_KEY = String.raw `${CREDENTIAL_NAME}\s*[=:]\s*`;
-const DISPLAYED_CREDENTIAL_KEY = String.raw `${CREDENTIAL_NAME}(?:[ \t]*:[ \t]*|[ \t]+=[ \t]*|=)`;
+const SWITCH_VALUE = String.raw `(?:true|false|yes|no|on|off|none|[0-9])`;
+const DISPLAYED_SWITCH_VALUE_END = String.raw `(?![^\s&;|),])`;
+const CUT_OFF_SWITCH_VALUE_END = String.raw `(?!\S)`;
+const credentialName = (switchValueEnd) => String.raw `(?:authorization|secret|token|password|passwd|passphrase|(?<![A-Za-z])(?:pass|auth)(?==(?!${SWITCH_VALUE}${switchValueEnd}))|api[_-]?key|access[_-]?key|client[_-]?secret|private[_-]?key)["']?`;
+const CREDENTIAL_KEY = String.raw `${credentialName(CUT_OFF_SWITCH_VALUE_END)}\s*[=:]\s*`;
+const DISPLAYED_CREDENTIAL_KEY = String.raw `${credentialName(DISPLAYED_SWITCH_VALUE_END)}(?:[ \t]*:[ \t]*|[ \t]+=[ \t]*|=)`;
 const SHELL_INERT_UNIT = String.raw `(?:[A-Za-z0-9_\-./+=:@%^!#]|\\[^\s'"])`;
 const SHELL_INERT_SINGLE_QUOTED_UNIT = String.raw `[A-Za-z0-9_\-./+=:@%^!#\\]`;
 const SHELL_INERT_URL_PASSWORD_UNIT = String.raw `(?:[A-Za-z0-9_\-.+=:%^!#]|\\[^\s'"@/])`;
 const URL_SCHEME = String.raw `[a-z][a-z0-9+.-]{0,63}`;
 const AUTHORIZATION_SCHEME = String.raw `(?:basic|digest|token|negotiate|ntlm)`;
+const COMMAND_WORDS_BEFORE_PASSWORD_FLAG_LIMIT = 12;
+const CURL_SHORT_FLAGS_BEFORE_USER_FLAG_LIMIT = 8;
+const curlUserFlag = (shapes) => String.raw `${shapes.separator}+(?:-[A-Za-z0-9#]{0,${CURL_SHORT_FLAGS_BEFORE_USER_FLAG_LIMIT}}[uU]${shapes.separator}*|--(?:proxy-)?user(?:${shapes.separator}+|=))["']?[^\s:'"]*:`;
+const SHELL_WORD_CHARACTER = String.raw `[^\s|;&<>()]`;
+const commandWordsBeforePasswordFlag = (separator) => String.raw `(?:${separator}+${SHELL_WORD_CHARACTER}+){0,${COMMAND_WORDS_BEFORE_PASSWORD_FLAG_LIMIT}}?`;
+const curlUserPasswordRule = (shapes) => {
+    const wordsBeforeUserFlag = commandWordsBeforePasswordFlag(shapes.separator);
+    const userPassword = String.raw `${curlUserFlag(shapes)}["']?${shapes.passwordArgument}`;
+    const everyUserPassword = new RegExp(String.raw `(?<!${shapes.separator})(${curlUserFlag(shapes)})(["']?)${shapes.passwordArgument}`, 'g');
+    return {
+        pattern: new RegExp(String.raw `\bcurl(?:${wordsBeforeUserFlag}${userPassword})+`, 'g'),
+        replacement: (command) => command.replace(everyUserPassword, '$1$2[redacted]'),
+    };
+};
+const opensslPassphraseRule = (shapes) => ({
+    pattern: new RegExp(String.raw `((?<![\w-])-pass(?:in|out)?${shapes.separator}+pass:)(["']?)${shapes.passwordArgument}`, 'g'),
+    replacement: '$1$2[redacted]',
+});
+const sshpassPasswordRule = (shapes) => ({
+    pattern: new RegExp(String.raw `(\bsshpass${shapes.separator}+-p${shapes.separator}*)(["']?)${shapes.passwordArgument}`, 'g'),
+    replacement: '$1$2[redacted]',
+});
+const MYSQL_CLIENT_COMMAND = String.raw `(?:mysql|mariadb)(?:-?(?:dump|admin|import|check|show|slap|binlog))?`;
+const MYSQL_GLUED_PASSWORD_FLAG = '-p';
+const REDIS_CLI_COMMAND = 'redis-cli';
+const COMMAND_LINE_SEPARATOR = String.raw `(?:[ \t]|\\\r?\n)`;
+const REDIS_CLI_PASSWORD_FLAG = String.raw `(?:-a|--pass)${COMMAND_LINE_SEPARATOR}+`;
+const passwordAfterCommandFlagRule = (command, flagBeforePassword, shapes) => {
+    const flagPassword = String.raw `${COMMAND_LINE_SEPARATOR}+${flagBeforePassword}["']?${shapes.passwordArgument}(?:["']${SHELL_WORD_CHARACTER}*)?`;
+    const everyFlagPassword = new RegExp(String.raw `(?<!${COMMAND_LINE_SEPARATOR})(${COMMAND_LINE_SEPARATOR}+${flagBeforePassword})(["']?)${shapes.passwordArgument}`, 'g');
+    return {
+        pattern: new RegExp(String.raw `\b${command}(?:${commandWordsBeforePasswordFlag(COMMAND_LINE_SEPARATOR)}${flagPassword})+`, 'g'),
+        replacement: (commandLine) => commandLine.replace(everyFlagPassword, '$1$2[redacted]'),
+    };
+};
 const PEM_LINE_BREAK = String.raw `(?:\r?\n|(?:\\r)?\\n)`;
 const credentialAssignmentRule = (key, doubleQuoted, singleQuoted, bare) => ({
     pattern: new RegExp(String.raw `(${key})(?:(")${doubleQuoted}|(')${singleQuoted}|(["']?)${bare})`, 'gi'),
@@ -66,6 +104,7 @@ const DISPLAYED_SECRET_SHAPES = {
     privateKeyBody: String.raw `${PEM_LINE_BREAK}?(?:(?:Proc-Type|DEK-Info): [A-Za-z0-9,-]+${PEM_LINE_BREAK})*(?:[A-Za-z0-9+/=\r\n]|\\[rn])*?`,
     urlPassword: `${SHELL_INERT_URL_PASSWORD_UNIT}+`,
     authorizationValue: `${SHELL_INERT_UNIT}+`,
+    passwordArgument: `${SHELL_INERT_UNIT}+`,
     credentialAssignment: credentialAssignmentRule(DISPLAYED_CREDENTIAL_KEY, `${SHELL_INERT_UNIT}*"`, `${SHELL_INERT_SINGLE_QUOTED_UNIT}*'`, `${SHELL_INERT_UNIT}+`),
 };
 const CUT_OFF_SECRET_SHAPES = {
@@ -73,6 +112,7 @@ const CUT_OFF_SECRET_SHAPES = {
     privateKeyBody: String.raw `[\s\S]*?`,
     urlPassword: String.raw `[^\s@/]+`,
     authorizationValue: String.raw `\S+`,
+    passwordArgument: String.raw `\S+`,
     credentialAssignment: credentialAssignmentRule(CREDENTIAL_KEY, String.raw `(?:\\[\s\S]|[^"\\])*(?:"|\\?$)`, "[^']*(?:'|$)", String.raw `\S+`),
 };
 const credentialTokenRules = (shapes) => [
@@ -99,6 +139,11 @@ const secretRedactionRules = (shapes) => [
     { pattern: new RegExp(String.raw `\bbearer${shapes.separator}+[A-Za-z0-9._~+/=-]+`, 'gi'), replacement: 'bearer [redacted]' },
     { pattern: new RegExp(String.raw `\bauthorization:${shapes.separator}*(?:${AUTHORIZATION_SCHEME}${shapes.separator}+)?${shapes.authorizationValue}`, 'gi'), replacement: 'authorization: [redacted]' },
     shapes.credentialAssignment,
+    curlUserPasswordRule(shapes),
+    opensslPassphraseRule(shapes),
+    sshpassPasswordRule(shapes),
+    passwordAfterCommandFlagRule(MYSQL_CLIENT_COMMAND, MYSQL_GLUED_PASSWORD_FLAG, shapes),
+    passwordAfterCommandFlagRule(REDIS_CLI_COMMAND, REDIS_CLI_PASSWORD_FLAG, shapes),
 ];
 export const SECRET_REDACTION_RULES = secretRedactionRules(DISPLAYED_SECRET_SHAPES);
 const CREDENTIAL_TOKEN_RULES = credentialTokenRules(DISPLAYED_SECRET_SHAPES);
