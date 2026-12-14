@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.28
+
+- The gate hides an openssl `-password pass:` value, `MYSQL_PWD=` and `SSHPASS=` before an approval leaves the machine.
+
 ## 0.2.27
 
 - The gate hides curl, mysql and redis-cli passwords in a command split over lines with a shell `\` before an approval leaves the machine.
