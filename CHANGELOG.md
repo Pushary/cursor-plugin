@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.22
+
+- Hiding a password inside a URL no longer slows down on long text made of short hyphen-joined words. Before, a few hundred kilobytes of such text could hold the gate for seconds. URL schemes longer than 64 characters with no `.`, `+` or `-` are no longer checked for a password; no registered scheme is that long.
+
 ## 0.2.21
 
 - The Cursor gate hides long random tokens in the command head it sends with an approval, not only in the command body. Before, when the server sent back no command of its own, the first two words of the command went out whole, so a 44-character token after a script name reached Pushary in that field. `git push` and long plain paths are unchanged.
