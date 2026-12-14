@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.27
+
+- The gate hides curl, mysql and redis-cli passwords in a command split over lines with a shell `\` before an approval leaves the machine.
+
 ## 0.2.26
 
 - The gate hides `mysql -pVALUE` passwords and `redis-cli -a` / `--pass` passwords before an approval leaves the machine.
