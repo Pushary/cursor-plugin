@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.34
+
+- The gate hides a password glued to `-p` in `docker login -pS3cret`, `podman login` and `mongosh -pS3cret` and the other mongo tools, before an approval leaves the machine.
+
 ## 0.2.33
 
 - After a `_PWD` key whose value is a command, every password flag is hidden again, not only the first: `DB_PWD: redis-cli -a pw1 -a pw2` showed both passwords from 0.2.29 to 0.2.31, and `pw2` since 0.2.32.
