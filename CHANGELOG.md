@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.37
+
+- `pushary` skill 0.14.1, from 0.14.0: the Mac branch points to Branch 4 for the command line, which Branch 3 became when the Windows app branch was added.
+
+## 0.2.36
+
+- `pushary` skill 0.14.0, from 0.13.7: offers the Pushary Windows app on Windows, sends clients with no shell to their connector, offers setup once when Pushary is missing, and lists the current plans.
+
 ## 0.2.35
 
 - `git push origin fix_auth:main`, `docker rmi user_auth:v2`, `kubectl set image` and `cargo test user_auth::login` show what follows the colon.
