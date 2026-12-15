@@ -120,13 +120,28 @@ const passwordAfterCommandFlagRule = (command, flagBeforePassword, shapes) => {
 };
 const OPENSSL_PASS_FLAG_REST = 'ass';
 const REDACTED_PWD_COMMAND_WORD = String.raw `_[Pp][Ww][Dd]["']?[ \t]*:[ \t]*["']?\[redacted\]`;
+const REDACTED_PWD_COMMAND_CONTINUED_LINE = String.raw `(?:\r?\n(?=[ \t]))?`;
 const passwordAfterRedactedPwdCommandRule = (shapes) => {
     const passwordFlag = String.raw `(?:${curlUserFlag(DISPLAYED_SECRET_SHAPES, CURL_USER_ASSIGNMENT)}|${COMMAND_LINE_SEPARATOR}+(?:${MYSQL_GLUED_PASSWORD_FLAG}(?!${OPENSSL_PASS_FLAG_REST})${COMMAND_LINE_SEPARATOR}*|${REDIS_CLI_PASSWORD_FLAG}))`;
+    const everyFlagPassword = new RegExp(String.raw `(?<!${COMMAND_LINE_SEPARATOR})(${passwordFlag})(["']?)${shapes.passwordArgument}`, 'g');
     return {
-        pattern: new RegExp(String.raw `(${REDACTED_PWD_COMMAND_WORD}${commandWordsBeforePasswordFlag(COMMAND_LINE_SEPARATOR)}${passwordFlag})(["']?)${shapes.passwordArgument}`, 'g'),
-        replacement: '$1$2[redacted]',
+        pattern: new RegExp(String.raw `${REDACTED_PWD_COMMAND_WORD}${REDACTED_PWD_COMMAND_CONTINUED_LINE}(?:${commandWordsBeforePasswordFlag(COMMAND_LINE_SEPARATOR)}${passwordFlag}["']?${shapes.passwordArgument}${SHELL_WORD_CHARACTER}*)+`, 'g'),
+        replacement: (commandLine) => commandLine.replace(everyFlagPassword, '$1$2[redacted]'),
     };
 };
+const REGISTRY_LOGIN_COMMAND = String.raw `(?:docker|podman)${COMMAND_LINE_SEPARATOR}+login`;
+const MONGO_CLIENT_COMMAND = String.raw `mongo(?:sh|dump|restore|export|import|stat|top|files)?`;
+const PASSWORD_FLAG_WITH_VALUE = String.raw `(?:-p|--password)(?:${COMMAND_LINE_SEPARATOR}+|=)`;
+const REDIS_AUTH_COMMAND = String.raw `[Aa][Uu][Tt][Hh]`;
+const REDIS_AUTH_ARGUMENTS_LIMIT = 2;
+const redisCliAuthRule = () => ({
+    pattern: new RegExp(String.raw `(\b${REDIS_CLI_COMMAND}${commandWordsBeforePasswordFlag(COMMAND_LINE_SEPARATOR)}${COMMAND_LINE_SEPARATOR}+${REDIS_AUTH_COMMAND})(?:${COMMAND_LINE_SEPARATOR}+${SHELL_WORD_CHARACTER}+){1,${REDIS_AUTH_ARGUMENTS_LIMIT}}`, 'g'),
+    replacement: '$1 [redacted]',
+});
+const assignedOpensslPassphraseRule = (shapes) => ({
+    pattern: new RegExp(String.raw `((?<![\w-])--?pass(?:in|out|word)?=["']?pass:)(["']?)${shapes.passwordArgument}`, 'g'),
+    replacement: '$1$2[redacted]',
+});
 const PEM_LINE_BREAK = String.raw `(?:\r?\n|(?:\\r)?\\n)`;
 const credentialAssignmentRule = (key, doubleQuoted, singleQuoted, bare) => ({
     pattern: new RegExp(String.raw `(${key})(?:(")${doubleQuoted}|(')${singleQuoted}|(["']?)${bare})`, 'gi'),
@@ -183,6 +198,10 @@ const secretRedactionRules = (shapes) => [
     curlUserPasswordRule(shapes, CURL_USER_ASSIGNMENT_BEFORE_CONTINUED_LINE),
     continuedOpensslPassphraseRule(shapes),
     passwordAfterRedactedPwdCommandRule(shapes),
+    passwordAfterCommandFlagRule(REGISTRY_LOGIN_COMMAND, PASSWORD_FLAG_WITH_VALUE, shapes),
+    passwordAfterCommandFlagRule(MONGO_CLIENT_COMMAND, PASSWORD_FLAG_WITH_VALUE, shapes),
+    redisCliAuthRule(),
+    assignedOpensslPassphraseRule(shapes),
 ];
 export const SECRET_REDACTION_RULES = secretRedactionRules(DISPLAYED_SECRET_SHAPES);
 const CREDENTIAL_TOKEN_RULES = credentialTokenRules(DISPLAYED_SECRET_SHAPES);
