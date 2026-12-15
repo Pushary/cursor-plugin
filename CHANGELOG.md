@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.35
+
+- `git push origin fix_auth:main`, `docker rmi user_auth:v2`, `kubectl set image` and `cargo test user_auth::login` show what follows the colon.
+- `DB_PWD: password: x` hides the password again.
+
 ## 0.2.34
 
 - The gate hides a password glued to `-p` in `docker login -pS3cret`, `podman login` and `mongosh -pS3cret` and the other mongo tools, before an approval leaves the machine.
