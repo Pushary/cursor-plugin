@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.32
+
+- The gate hides the password of a command written as a `_PWD` value, such as `DB_PWD: redis-cli -a x` or `start_pwd: curl -u admin:x`, before an approval leaves the machine. It used to hide only the command word.
+
 ## 0.2.31
 
 - The gate hides openssl passwords given with two dashes (`--password pass:x`), in quotes (`-pass "pass:x"`) or on the next line after `\`, and a curl `--user=` password on the next line, before an approval leaves the machine.

@@ -118,6 +118,15 @@ const passwordAfterCommandFlagRule = (command, flagBeforePassword, shapes) => {
         replacement: (commandLine) => commandLine.replace(everyFlagPassword, '$1$2[redacted]'),
     };
 };
+const OPENSSL_PASS_FLAG_REST = 'ass';
+const REDACTED_PWD_COMMAND_WORD = String.raw `_[Pp][Ww][Dd]["']?[ \t]*:[ \t]*["']?\[redacted\]`;
+const passwordAfterRedactedPwdCommandRule = (shapes) => {
+    const passwordFlag = String.raw `(?:${curlUserFlag(DISPLAYED_SECRET_SHAPES, CURL_USER_ASSIGNMENT)}|${COMMAND_LINE_SEPARATOR}+(?:${MYSQL_GLUED_PASSWORD_FLAG}(?!${OPENSSL_PASS_FLAG_REST})${COMMAND_LINE_SEPARATOR}*|${REDIS_CLI_PASSWORD_FLAG}))`;
+    return {
+        pattern: new RegExp(String.raw `(${REDACTED_PWD_COMMAND_WORD}${commandWordsBeforePasswordFlag(COMMAND_LINE_SEPARATOR)}${passwordFlag})(["']?)${shapes.passwordArgument}`, 'g'),
+        replacement: '$1$2[redacted]',
+    };
+};
 const PEM_LINE_BREAK = String.raw `(?:\r?\n|(?:\\r)?\\n)`;
 const credentialAssignmentRule = (key, doubleQuoted, singleQuoted, bare) => ({
     pattern: new RegExp(String.raw `(${key})(?:(")${doubleQuoted}|(')${singleQuoted}|(["']?)${bare})`, 'gi'),
@@ -173,6 +182,7 @@ const secretRedactionRules = (shapes) => [
     shapes.colonOnlyCredentialAssignment,
     curlUserPasswordRule(shapes, CURL_USER_ASSIGNMENT_BEFORE_CONTINUED_LINE),
     continuedOpensslPassphraseRule(shapes),
+    passwordAfterRedactedPwdCommandRule(shapes),
 ];
 export const SECRET_REDACTION_RULES = secretRedactionRules(DISPLAYED_SECRET_SHAPES);
 const CREDENTIAL_TOKEN_RULES = credentialTokenRules(DISPLAYED_SECRET_SHAPES);
