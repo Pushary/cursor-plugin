@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.31
+
+- The gate hides openssl passwords given with two dashes (`--password pass:x`), in quotes (`-pass "pass:x"`) or on the next line after `\`, and a curl `--user=` password on the next line, before an approval leaves the machine.
+
+## 0.2.30
+
+- The gate hides `_PASS`, `_AUTH` and `SSHPASS` keys in config and JSON form, such as `DB_PASS: x`, and a quoted mail-config `pass: 'x'`, before an approval leaves the machine.
+
+## 0.2.29
+
+- The gate hides `_PWD` keys in config and JSON form, such as `DB_PWD: x` and `"DB_PWD":"x"`, before an approval leaves the machine. Shell defaults such as `${BUILD_PWD:-/}` stay readable.
+
 ## 0.2.28
 
 - The gate hides an openssl `-password pass:` value, `MYSQL_PWD=` and `SSHPASS=` before an approval leaves the machine.
