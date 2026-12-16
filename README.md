@@ -20,7 +20,7 @@ Built for Cursor. The same Pushary account also covers Claude Code, Codex, Gemin
 
 - **How do I approve Cursor agent commands from my phone?** Run `npx -y pushary@latest setup`. It installs this plugin and registers the approval gate. Shell commands, MCP calls and file writes, edits and deletes then go through your Pushary policy, and the ones it asks about reach your phone.
 - **How do I get a notification when the Cursor agent finishes?** The agent sends a push when a long task finishes, or when a build, test or deploy fails.
-- **Can Pushary call me when Cursor waits for an approval?** Not yet. Cursor approvals reach you by push. [Calls](https://pushary.com/docs/agents/phone-calls?utm_source=github&utm_medium=readme&utm_campaign=readme_aeo_dec3&utm_content=cursor-plugin) work for Claude Code, Codex, Gemini CLI, Hermes and other agents.
+- **Can Pushary call me when Cursor waits for an approval?** Not for an approval: Cursor waits too briefly for a call, so approvals reach you by push. A question the agent asks you through Pushary waits for your answer, so if you miss that push, Pushary can call you and take your answer by voice. [Calls](https://pushary.com/docs/agents/phone-calls?utm_source=github&utm_medium=readme&utm_campaign=readme_aeo_dec3&utm_content=cursor-plugin) work for Claude Code, Codex, Gemini CLI, Hermes and other agents.
 - **What happens if I don't answer?** An unresolved file action is denied. Shell and MCP calls can hand off to Cursor's own prompt.
 - **Is it free?** The plugin is MIT. Phone delivery needs a Pushary plan, from $9.99 a month on the web. New customers start with a 3-day trial, card required.
 
@@ -57,7 +57,7 @@ Each plan starts with a 3-day trial for new customers. During the trial, Agent, 
 | [Agent Pro](https://pushary.com/pricing?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme) | $19.99 a month | Everything in Agent, plus unlimited notifications, budgets and priority support. 20 call minutes a month. |
 | [Team](https://pushary.com/teams?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme) | $59 a month for 5 people, $12 for each extra person | Each person gets their own agent’s questions. On supported hooks, route a step such as a production deploy to the teammate who approves it. See who answered in the shared record. Includes export and 60 shared call minutes a month. |
 
-Cursor approvals reach you by push. Answer the request on your phone and the waiting session gets your decision. Voice calls are available for other supported agents. [Phone calls](https://pushary.com/calls?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme). [How calls work](https://pushary.com/docs/agents/phone-calls?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme)
+Cursor approvals reach you by push. Answer the request on your phone and the waiting session gets your decision. A question the agent asks you through Pushary waits for your answer, so if you miss that push, Pushary can call you, read the question and take your answer by voice. [Phone calls](https://pushary.com/calls?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme). [How calls work](https://pushary.com/docs/agents/phone-calls?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme)
 
 ## Install
 
