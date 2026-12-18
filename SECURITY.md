@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Email **business@pushary.com** with details and reproduction steps. Please do not open a public
+Email **security@pushary.com** with details and reproduction steps. Please do not open a public
 issue for security reports. We aim to acknowledge within 72 hours.
 
 ## What this plugin sends
