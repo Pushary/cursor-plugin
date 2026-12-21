@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.42
+
+- Approval text hides the value after a long credential flag given after a space or `=`, in any command (`--pw hunter2`, `--api-key abc`, `--db-password x`). A bare `--password` with a space stays readable, because `mysql` and `psql` read it as a prompt (#5721).
+
 ## 0.2.41
 
 - `pushary` skill 0.14.5, from 0.14.4: the night rule for taking the safe default now says it also needs no reply with `handoffAction: "stop"`, matching the guidance Pushary sends with `personNight`.

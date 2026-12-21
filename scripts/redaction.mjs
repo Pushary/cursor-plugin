@@ -151,6 +151,15 @@ const assignedOpensslPassphraseRule = (shapes) => ({
     pattern: new RegExp(String.raw `((?<![\w-])--?pass(?:in|out|word)?=["']?pass:)(["']?)${shapes.passwordArgument}`, 'g'),
     replacement: '$1$2[redacted]',
 });
+const CREDENTIAL_FLAG_NAME = String.raw `--(?!password(?![\w-]))(?:[A-Za-z0-9]+-)*(?:password|passwd|passphrase|pw|token|api-?key|client-secret|secret-key|access-key)`;
+const WHOLE_CREDENTIAL_FLAG = new RegExp(String.raw `^${CREDENTIAL_FLAG_NAME}$`);
+export const isFlagThatTakesACredential = (token) => WHOLE_CREDENTIAL_FLAG.test(token);
+const VALUE_THAT_IS_NOT_A_SECRET = String.raw `(?:-|pass:|\[redacted|["']?${SHELL_FOLDER_OR_VARIABLE_VALUE})`;
+const CREDENTIAL_AFTER_LONG_FLAG = String.raw `((?<![\w-])${CREDENTIAL_FLAG_NAME}(?:${COMMAND_LINE_SEPARATOR}+|=))(["']?)(?!${VALUE_THAT_IS_NOT_A_SECRET})${SHELL_INERT_UNIT}+(?:\[redacted\])?`;
+const CREDENTIAL_AFTER_LONG_FLAG_RULE = {
+    pattern: new RegExp(CREDENTIAL_AFTER_LONG_FLAG, 'g'),
+    replacement: '$1$2[redacted]',
+};
 const PEM_LINE_BREAK = String.raw `(?:\r?\n|(?:\\r)?\\n)`;
 const credentialAssignmentRule = (key, doubleQuoted, singleQuoted, bare) => ({
     pattern: new RegExp(String.raw `(${key})(?:(")${doubleQuoted}|(')${singleQuoted}|(["']?)${bare})`, 'gi'),
@@ -213,6 +222,7 @@ const secretRedactionRules = (shapes) => [
     assignedOpensslPassphraseRule(shapes),
     passwordAfterCommandFlagRule(REGISTRY_LOGIN_COMMAND, GLUED_PASSWORD_FLAG, shapes),
     passwordAfterCommandFlagRule(MONGO_CLIENT_COMMAND, GLUED_PASSWORD_FLAG, shapes),
+    CREDENTIAL_AFTER_LONG_FLAG_RULE,
 ];
 export const SECRET_REDACTION_RULES = secretRedactionRules(DISPLAYED_SECRET_SHAPES);
 const CREDENTIAL_TOKEN_RULES = credentialTokenRules(DISPLAYED_SECRET_SHAPES);
