@@ -54,8 +54,8 @@ Each plan starts with a 3-day trial for new customers. During the trial, Agent, 
 | Plan | Price | What you get |
 | --- | --- | --- |
 | [Agent](https://pushary.com/pricing?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme) | $9.99 a month | One person and every AI agent they run. Approve, deny or answer from your phone or Mac. 10 call minutes a month. |
-| [Agent Pro](https://pushary.com/pricing?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme) | $19.99 a month | Everything in Agent, plus unlimited notifications, budgets and priority support. 20 call minutes a month. |
-| [Team](https://pushary.com/teams?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme) | $59 a month for 5 people, $12 for each extra person | Each person gets their own agent’s questions. On supported hooks, route a step such as a production deploy to the teammate who approves it. See who answered in the shared record. Includes export and 60 shared call minutes a month. |
+| [Agent Pro](https://pushary.com/pricing?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme) | $19.99 a month | Everything in Agent, plus unlimited notifications, budgets, CSV or JSON export and priority support. 20 call minutes a month. |
+| [Team](https://pushary.com/teams?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme) | $59 a month for 5 people, $12 for each extra person | Each person gets their own agent’s questions. On supported hooks, route a step such as a production deploy to the teammate who approves it. See who answered in the shared record. Includes everything in Agent Pro and 60 shared call minutes a month. |
 
 Cursor approvals reach you by push. Answer the request on your phone and the waiting session gets your decision. A question the agent asks you through Pushary waits for your answer, so if you miss that push, Pushary can call you, read the question and take your answer by voice. [Phone calls](https://pushary.com/calls?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme). [How calls work](https://pushary.com/docs/agents/phone-calls?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme)
 
@@ -125,7 +125,7 @@ Timeout approvals apply only after the configured wait actually elapsed. Short e
 On [Pushary for Teams](https://pushary.com/teams?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme-teams), each person installs the plugin and connects their own Cursor. Their agent's questions go to them. An owner or admin can send a chosen step to someone else with a routing rule in **Policies**, under **Approval routing**, such as `Bash(git push:*)` in the `infra` repository, routed to the Admins role. Cursor's shell commands match `Bash(...)` rules, so the same rule also covers teammates on Claude Code, Codex or Gemini CLI. Whoever answers in the phone app, Mac app or dashboard is recorded by name.
 
 - Cursor gives a hook about 60 seconds, so a lead has to answer within that. If nobody does, the step goes back to Cursor, and a yes given there isn't recorded.
-- The phone can only deny risky steps such as a force push or `rm -r`. Approve those in the dashboard.
+- The lock screen only offers deny for a risky step such as a force push or `rm -r`. The Pushary app, 1.0.66 or later, can approve it after Face ID, a fingerprint or the phone's passcode, unless an owner or admin turned on **Risky steps need the keyboard**. Then approve it at the computer the agent runs on.
 
 Team is $59 a month for 5 people, plus $12 for each extra person.
 
