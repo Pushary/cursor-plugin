@@ -60,10 +60,11 @@ const REF_OR_IMAGE_COMMAND = String.raw `(?:git[ \t]+(?:push|fetch|pull|show)|(?
 const REF_OR_IMAGE_ARGUMENTS_LIMIT = 200;
 const OUTSIDE_REF_OR_IMAGE_ARGUMENTS = String.raw `(?<!\b${REF_OR_IMAGE_COMMAND}[ \t][^\n\\;|&<>()#"'\x60]{0,${REF_OR_IMAGE_ARGUMENTS_LIMIT}})`;
 const TIGHT_COLON_BEFORE_A_VALUE = String.raw `:(?!${SHELL_EXPANSION_AFTER_COLON}|${QUALIFIED_NAME_AFTER_COLON})${OUTSIDE_REF_OR_IMAGE_ARGUMENTS}`;
-const MYSQL_CLIENT_COMMAND = String.raw `(?:mysql|mariadb)(?:-?(?:dump|admin|import|check|show|slap|binlog))?`;
-const REDIS_CLI_COMMAND = 'redis-cli';
-const CURL_COMMAND = 'curl';
-const SSHPASS_COMMAND = 'sshpass';
+const WINDOWS_PROGRAM_ENDING = String.raw `(?:\.exe["']?)?`;
+const MYSQL_CLIENT_COMMAND = String.raw `(?:mysql|mariadb)(?:-?(?:dump|admin|import|check|show|slap|binlog))?${WINDOWS_PROGRAM_ENDING}`;
+const REDIS_CLI_COMMAND = `redis-cli${WINDOWS_PROGRAM_ENDING}`;
+const CURL_COMMAND = `curl${WINDOWS_PROGRAM_ENDING}`;
+const SSHPASS_COMMAND = `sshpass${WINDOWS_PROGRAM_ENDING}`;
 const suffixedCredentialColonValue = (switchValueEnd, nonValueStart) => String.raw `(?:["'][ \t]*:[ \t]*|[ \t]*(?::[ \t]+|${TIGHT_COLON_BEFORE_A_VALUE}))(?!["']?${SHELL_FOLDER_OR_VARIABLE_VALUE}|["']?(?:${SWITCH_VALUE}|null)["']?${switchValueEnd}|""|''|${nonValueStart})\S`;
 const quotedPassColonValue = (switchValueEnd) => String.raw `["']?[ \t]*:[ \t]*["'](?!["']|${SHELL_FOLDER_OR_VARIABLE_VALUE}|(?:${SWITCH_VALUE}|null)["']${switchValueEnd})`;
 const ALWAYS_CREDENTIAL_NAME = String.raw `(?:authorization|secret|token|password|passwd|passphrase|api[_-]?key|access[_-]?key|client[_-]?secret|private[_-]?key)`;
@@ -82,10 +83,17 @@ const URL_SCHEME = String.raw `[a-z][a-z0-9+.-]{0,63}`;
 const AUTHORIZATION_SCHEME = String.raw `(?:basic|digest|token|negotiate|ntlm)`;
 const COMMAND_WORDS_BEFORE_PASSWORD_FLAG_LIMIT = 12;
 const CURL_SHORT_FLAGS_BEFORE_USER_FLAG_LIMIT = 8;
-const COMMAND_LINE_CONTINUATION = String.raw `\\\r?\n`;
-const BACKSLASH_ENDING_A_LINE = String.raw `\\(?=\r?\n)`;
-const BACKSLASH_NOT_ENDING_A_LINE = String.raw `\\(?!\r?\n)`;
+const LINE_BREAK = String.raw `\r?\n`;
+const POWERSHELL_CONTINUATION_MARK = String.raw `\x60(?<=[ \t]\x60)`;
+const LINE_CONTINUATION_MARK = String.raw `(?:\\|${POWERSHELL_CONTINUATION_MARK})`;
+const COMMAND_LINE_CONTINUATION = `${LINE_CONTINUATION_MARK}${LINE_BREAK}`;
+const MARK_CONTINUING_A_LINE = `${LINE_CONTINUATION_MARK}(?=${LINE_BREAK})`;
+const MARK_NOT_CONTINUING_A_LINE = String.raw `(?:\\(?!${LINE_BREAK})|\x60(?!(?<=[ \t]\x60)${LINE_BREAK}))`;
 const COMMAND_LINE_SEPARATOR = String.raw `(?:[ \t]|${COMMAND_LINE_CONTINUATION})`;
+const ENDS_A_POWERSHELL_ENVIRONMENT_VARIABLE = String.raw `(?<=\$env:\w{0,${NAME_PREFIX_LIMIT}})`;
+const POWERSHELL_FOLDER_VALUE = String.raw `(?:[A-Za-z]:[\\/]|(?:\\|~|\.{1,2}|\$(?:env:)?[A-Za-z_]\w*)\\|\$env:[A-Za-z_]\w*["'/])`;
+const POWERSHELL_READABLE_VALUE = String.raw `(?:["'](?:${SHELL_FOLDER_OR_VARIABLE_VALUE}|${POWERSHELL_FOLDER_VALUE}|(?:${SWITCH_VALUE}|null)["']${DISPLAYED_SWITCH_VALUE_END})|${SWITCH_VALUE}${DISPLAYED_SWITCH_VALUE_END}|""|'')`;
+const POWERSHELL_CREDENTIAL_KEY = String.raw `(?:${ALWAYS_CREDENTIAL_NAME}|(?<![A-Za-z])(?:pass|auth|sshpass)|(?<=_)pwd)${ENDS_A_POWERSHELL_ENVIRONMENT_VARIABLE}${COMMAND_LINE_SEPARATOR}*=${COMMAND_LINE_SEPARATOR}*(?=["'0-9])(?!${POWERSHELL_READABLE_VALUE})`;
 const continuedLineSeparator = (shapes) => String.raw `(?:${shapes.separator}|${COMMAND_LINE_CONTINUATION})`;
 const CURL_USER_ASSIGNMENT = '=';
 const CURL_USER_ASSIGNMENT_BEFORE_CONTINUED_LINE = String.raw `=${COMMAND_LINE_CONTINUATION}`;
@@ -93,12 +101,12 @@ const curlUserFlag = (shapes, userAssignment) => {
     const separator = continuedLineSeparator(shapes);
     return String.raw `${separator}+(?:-[A-Za-z0-9#]{0,${CURL_SHORT_FLAGS_BEFORE_USER_FLAG_LIMIT}}[uU]${separator}*|--(?:proxy-)?user(?:${separator}+|${userAssignment}))["']?[^\s:'"]*:`;
 };
-const SHELL_WORD_CHARACTER = String.raw `(?:[^\s|;&<>()\\]|${BACKSLASH_NOT_ENDING_A_LINE})`;
+const SHELL_WORD_CHARACTER = String.raw `(?:[^\s|;&<>()\\\x60]|${MARK_NOT_CONTINUING_A_LINE})`;
 const commandWordsBeforePasswordFlag = (separator) => String.raw `(?:${separator}+${SHELL_WORD_CHARACTER}+){0,${COMMAND_WORDS_BEFORE_PASSWORD_FLAG_LIMIT}}?`;
 const curlUserPasswordRule = (shapes, userAssignment) => {
     const wordsBeforeUserFlag = commandWordsBeforePasswordFlag(continuedLineSeparator(shapes));
     const userPassword = String.raw `${curlUserFlag(shapes, userAssignment)}["']?${shapes.passwordArgument}`;
-    const everyUserPassword = new RegExp(String.raw `(?<!${continuedLineSeparator(shapes)}|${BACKSLASH_ENDING_A_LINE})(${curlUserFlag(shapes, userAssignment)})(["']?)${shapes.passwordArgument}`, 'g');
+    const everyUserPassword = new RegExp(String.raw `(?<!${continuedLineSeparator(shapes)}|${MARK_CONTINUING_A_LINE})(${curlUserFlag(shapes, userAssignment)})(["']?)${shapes.passwordArgument}`, 'g');
     return {
         pattern: new RegExp(String.raw `\b${CURL_COMMAND}(?:${wordsBeforeUserFlag}${userPassword})+`, 'g'),
         replacement: (command) => command.replace(everyUserPassword, '$1$2[redacted]'),
@@ -137,8 +145,8 @@ const passwordAfterRedactedPwdCommandRule = (shapes) => {
         replacement: (commandLine) => commandLine.replace(everyFlagPassword, '$1$2[redacted]'),
     };
 };
-const REGISTRY_LOGIN_COMMAND = String.raw `(?:docker|podman)${COMMAND_LINE_SEPARATOR}+login`;
-const MONGO_CLIENT_COMMAND = String.raw `mongo(?:sh|dump|restore|export|import|stat|top|files)?`;
+const REGISTRY_LOGIN_COMMAND = String.raw `(?:docker|podman)${WINDOWS_PROGRAM_ENDING}${COMMAND_LINE_SEPARATOR}+login`;
+const MONGO_CLIENT_COMMAND = String.raw `mongo(?:sh|dump|restore|export|import|stat|top|files)?${WINDOWS_PROGRAM_ENDING}`;
 const PASSWORD_FLAG_WITH_VALUE = String.raw `(?:-p|--password)(?:${COMMAND_LINE_SEPARATOR}+|=)`;
 const GLUED_PASSWORD_FLAG = String.raw `-p`;
 const REDIS_AUTH_COMMAND = String.raw `[Aa][Uu][Tt][Hh]`;
@@ -173,15 +181,17 @@ const DISPLAYED_SECRET_SHAPES = {
     passwordArgument: `${SHELL_INERT_UNIT}+`,
     credentialAssignment: credentialAssignmentRule(DISPLAYED_CREDENTIAL_KEY, `${SHELL_INERT_UNIT}*"`, `${SHELL_INERT_SINGLE_QUOTED_UNIT}*'`, `${SHELL_INERT_UNIT}+`),
     colonOnlyCredentialAssignment: credentialAssignmentRule(DISPLAYED_COLON_ONLY_CREDENTIAL_KEY, `${SHELL_INERT_UNIT}*"`, `${SHELL_INERT_SINGLE_QUOTED_UNIT}*'`, `${SHELL_INERT_UNIT}+`),
+    powerShellCredentialAssignment: credentialAssignmentRule(POWERSHELL_CREDENTIAL_KEY, `${SHELL_INERT_UNIT}*"`, `${SHELL_INERT_SINGLE_QUOTED_UNIT}*'`, `${SHELL_INERT_UNIT}+`),
 };
 const CUT_OFF_SECRET_SHAPES = {
     separator: String.raw `\s`,
     privateKeyBody: String.raw `[\s\S]*?`,
     urlPassword: String.raw `[^\s@/]+`,
     authorizationValue: String.raw `\S+`,
-    passwordArgument: String.raw `(?:[^\s\\]|${BACKSLASH_NOT_ENDING_A_LINE})+`,
+    passwordArgument: String.raw `(?:[^\s\\\x60]|${MARK_NOT_CONTINUING_A_LINE})+`,
     credentialAssignment: credentialAssignmentRule(CREDENTIAL_KEY, String.raw `(?:\\[\s\S]|[^"\\])*(?:"|\\?$)`, "[^']*(?:'|$)", String.raw `\S+`),
     colonOnlyCredentialAssignment: credentialAssignmentRule(COLON_ONLY_CREDENTIAL_KEY, String.raw `(?:\\[\s\S]|[^"\\])*(?:"|\\?$)`, "[^']*(?:'|$)", String.raw `\S+`),
+    powerShellCredentialAssignment: credentialAssignmentRule(POWERSHELL_CREDENTIAL_KEY, String.raw `[^"\r\n]*"?`, String.raw `[^'\r\n]*'?`, String.raw `\S+`),
 };
 const credentialTokenRules = (shapes) => [
     { pattern: /\bpk_[A-Za-z0-9_]+\.[A-Za-z0-9_]+/g, replacement: '[redacted]' },
@@ -223,6 +233,7 @@ const secretRedactionRules = (shapes) => [
     passwordAfterCommandFlagRule(REGISTRY_LOGIN_COMMAND, GLUED_PASSWORD_FLAG, shapes),
     passwordAfterCommandFlagRule(MONGO_CLIENT_COMMAND, GLUED_PASSWORD_FLAG, shapes),
     CREDENTIAL_AFTER_LONG_FLAG_RULE,
+    shapes.powerShellCredentialAssignment,
 ];
 export const SECRET_REDACTION_RULES = secretRedactionRules(DISPLAYED_SECRET_SHAPES);
 const CREDENTIAL_TOKEN_RULES = credentialTokenRules(DISPLAYED_SECRET_SHAPES);
