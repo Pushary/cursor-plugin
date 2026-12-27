@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.45
+
+- A question somebody else cancelled as the wait ended no longer runs the command under a rule that approves when nobody answers. The gate stops instead.
+- When nobody answered and Pushary cannot confirm that the question reached a phone, such a rule refuses the command instead of approving it.
+
 ## 0.2.44
 
 - Approval text hides passwords in more commands written for Windows: `.exe` programs, PowerShell variables and commands split over lines in PowerShell.
