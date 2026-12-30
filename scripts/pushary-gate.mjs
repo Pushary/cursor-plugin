@@ -12,12 +12,42 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const BASE_URL = process.env.PUSHARY_BASE_URL?.trim() || 'https://pushary.com'
 const MCP_URL = `${BASE_URL}/api/mcp/mcp`
-const MAX_BLOCK_MS = 45_000 // longest we can wait before Cursor's hook timeout
+const HOLD_BUDGET_FLAG = '--hold-budget='
+const HOLD_BUDGET_ENV = 'PUSHARY_HOLD_BUDGET_SECONDS'
+const HOLD_BUDGET_PATTERN = /^[1-9]\d{0,5}$/
+const UNPROVEN_BUDGET_SECONDS = 60
+const LONGEST_BUDGET_SECONDS = 600
+const ANSWER_GUARD_SECONDS = 15
+const EXIT_GUARD_SECONDS = 10
+
+const holdBudgetIn = (text) => HOLD_BUDGET_PATTERN.test(text ?? '') ? Number(text) : undefined
+
+export const provenHoldBudgetSeconds = (args, env) => {
+  const flags = args.filter((arg) => arg.startsWith(HOLD_BUDGET_FLAG))
+  const registered = flags.length === 1 ? holdBudgetIn(flags[0].slice(HOLD_BUDGET_FLAG.length)) : undefined
+  const proofs = [registered, holdBudgetIn(env[HOLD_BUDGET_ENV])].filter((seconds) => seconds !== undefined)
+  return proofs.length === 0 ? undefined : Math.min(...proofs)
+}
+
+export const waitLimitsFor = (provenSeconds) => {
+  const budgetSeconds = Math.min(provenSeconds ?? UNPROVEN_BUDGET_SECONDS, LONGEST_BUDGET_SECONDS)
+  return {
+    maxBlockMs: Math.max(budgetSeconds - ANSWER_GUARD_SECONDS, 1) * 1_000,
+    lastResortMs: Math.max(budgetSeconds - EXIT_GUARD_SECONDS, 1) * 1_000,
+  }
+}
+
+const HOLD_BUDGET_SECONDS = provenHoldBudgetSeconds(process.argv.slice(2), process.env)
+const HOLD_BUDGET_FIELD = HOLD_BUDGET_SECONDS === undefined ? {} : { holdBudgetSeconds: HOLD_BUDGET_SECONDS }
+const { maxBlockMs: MAX_BLOCK_MS, lastResortMs: LAST_RESORT_MS } = waitLimitsFor(HOLD_BUDGET_SECONDS)
+const LAUNCHER_PID = process.ppid
+const POLL_OUTAGE_MS = 30_000
+const ASK_IN_FLIGHT_GRACE_MS = 3_000
+const INTERRUPTIONS = ['SIGTERM', 'SIGINT', 'SIGHUP']
 const WAIT_CHUNK_MS = 20_000 // per wait_for_answer long-poll
 const POLL_GAP_MS = 1_500 // pause between polls after a transient error
 const NET_TIMEOUT_MS = 27_000 // abort a single MCP request
 const WITHDRAW_TIMEOUT_MS = 4_000
-const HARD_GUARD_MS = 55_000 // force a graceful "ask" before failClosed (60s) fires
 
 // ── Cursor decisions ──────────────────────────────────────────────────────────
 const ALLOW = { permission: 'allow' }
@@ -42,11 +72,13 @@ const timeoutActionForThisHook = (tool) => genericToolHook ? timeoutActionWithou
 const localSurfaceHint = () => genericToolHook ? { localSurfaceAvailable: false } : {}
 
 let activeQuestion
+let askInFlight
+let interrupted = false
 let done = false
 const respond = (decision) => {
   if (done) return
   done = true
-  process.stdout.write(JSON.stringify(decision))
+  process.stdout.write(JSON.stringify(interrupted ? deny(STOP_REASON) : decision))
   process.exit(0)
 }
 
@@ -309,6 +341,7 @@ const decide = async (apiKey, request, cwd, sessionId) => {
       body: JSON.stringify({
         v: 1,
         source: 'cursor',
+        ...HOLD_BUDGET_FIELD,
         toolName: request.toolName,
         toolInputs: request.toolInputs,
         cwd,
@@ -443,22 +476,30 @@ const askArgs = (request, project, ident) => ({
   actionBody: deriveActionBody(request.display),
   ...localSurfaceHint(),
   wait: false,
+  ...HOLD_BUDGET_FIELD,
   waitEndsAt: new Date(Date.now() + MAX_BLOCK_MS).toISOString(),
 })
 
+const launcherIsGone = () => process.platform !== 'win32' && process.ppid !== LAUNCHER_PID
+
 const pollForAnswer = async (apiKey, correlationId, deadlineMs) => {
+  let lastReplyAt = Date.now()
+  let connectionLost = false
   while (Date.now() < deadlineMs) {
+    if (launcherIsGone()) return STOPPED
     const remaining = clamp(deadlineMs - Date.now(), 1_000, WAIT_CHUNK_MS)
     try {
       const answer = await callTool(apiKey, 'wait_for_answer', { correlationId, timeoutMs: remaining })
+      lastReplyAt = Date.now()
       if (answer?.error) return STOPPED
-      if (answer?.answered || stopped(answer) || (answer?.status && answer.status !== 'pending')) return answer
+      if (answer?.answered || stopped(answer) || (answer?.status && answer.status !== 'pending')) return stopped(answer) ? answer : { ...answer, connectionLost }
     } catch {
-      return { answered: false, handoffAction: 'stop' }
+      connectionLost = true
+      if (Date.now() - lastReplyAt >= POLL_OUTAGE_MS) return { ...STOPPED, connectionLost }
     }
     await sleep(Math.min(POLL_GAP_MS, Math.max(0, deadlineMs - Date.now())))
   }
-  return { answered: false }
+  return { answered: false, connectionLost }
 }
 
 const UNCONFIRMED_WAIT_REASON = 'Nobody answered, and Pushary could not confirm that this approval was open on a phone for the whole wait. The action was not run. Retry it to ask again.'
@@ -514,7 +555,9 @@ const withdrawAtTheDeadline = async (apiKey, correlationId) => {
   return withdrawal.cancelledElsewhere ? STOPPED : withdrawal
 }
 
-const silenceMayApprove = (asked, withdrawal) => asked.overflow !== true && withdrawal.nobodyAnswered === true
+const silenceMayApprove = (asked, wait, withdrawal) => asked.overflow !== true && wait.connectionLost === false && withdrawal.nobodyAnswered === true
+
+const answeredDuringTheOutage = (wait, withdrawal) => wait.connectionLost === true && withdrawal.answered === true
 
 const handedOff = (asked) => asked.suppressed || asked.status === 'terminal' || asked.status === 'notified'
   || asked.handoffAction === 'cancel_then_ask_in_current_client'
@@ -601,7 +644,16 @@ const describeRequest = (input) => {
 
 const refusesWhenUnanswered = ({ mode, timeoutAction }) => mode === 'push_only' && timeoutAction === 'deny'
 
-const askUser = (apiKey, args) => withRetry(() => callTool(apiKey, 'ask_user', args), 3, retriesUnlessTheQuestionLimitRefused)
+const askAndRemember = async (apiKey, args) => {
+  const asked = await withRetry(() => callTool(apiKey, 'ask_user', args), 3, retriesUnlessTheQuestionLimitRefused)
+  if (asked?.correlationId && !asked.answered && !stopped(asked)) activeQuestion = { apiKey, correlationId: asked.correlationId }
+  return asked
+}
+
+const askUser = (apiKey, args) => {
+  askInFlight = askAndRemember(apiKey, args)
+  return askInFlight
+}
 
 const questionLimitOutcome = (refusesUnanswered) =>
   refusesUnanswered || genericToolHook ? deny(QUESTION_LIMIT_REASON) : ask(QUESTION_LIMIT_PROMPT_REASON)
@@ -619,7 +671,6 @@ const handlePushOnly = async (apiKey, request, project, ident, timeoutSeconds, t
   if (stopped(asked)) return deny(STOP_REASON)
   if (asked?.answered) return fromAnswer(asked)
   if (!asked?.correlationId) return deny('Pushary did not return a verifiable approval.')
-  activeQuestion = { apiKey, correlationId: asked.correlationId }
 
   // No device first. The server checks for a channel before any quiet mode, and
   // that reply carries the same handoffAction as a quiet handoff.
@@ -641,8 +692,8 @@ const handlePushOnly = async (apiKey, request, project, ident, timeoutSeconds, t
   const deadline = Date.now() + cap
   const answer = await pollForAnswer(apiKey, asked.correlationId, deadline)
   if (stopped(answer)) {
-    await withdraw(apiKey, asked.correlationId)
-    return deny(STOP_REASON)
+    const late = await withdraw(apiKey, asked.correlationId)
+    return answeredDuringTheOutage(answer, late) ? fromAnswer(late, request.denied) : deny(STOP_REASON)
   }
   if (answer.answered) return fromAnswer(answer, request.denied)
 
@@ -652,7 +703,7 @@ const handlePushOnly = async (apiKey, request, project, ident, timeoutSeconds, t
 
   // If Cursor's hook limit cut us off before the configured timeout, hand off to
   // Cursor's own prompt rather than misapplying the policy's timeout action.
-  if (cap >= realMs && Date.now() >= deadline) return fromTimeoutAction(timeoutAction, 'No response within the approval timeout; denied per your Pushary policy.', silenceMayApprove(asked, late))
+  if (cap >= realMs && Date.now() >= deadline) return fromTimeoutAction(timeoutAction, 'No response within the approval timeout; denied per your Pushary policy.', silenceMayApprove(asked, answer, late))
   return ask()
 }
 
@@ -669,7 +720,6 @@ const handlePushFirst = async (apiKey, request, project, ident, pushFirstSeconds
   if (stopped(asked)) return deny(STOP_REASON)
   if (asked?.answered) return fromAnswer(asked)
   if (!asked?.correlationId) return deny('Pushary did not return a verifiable approval.')
-  activeQuestion = { apiKey, correlationId: asked.correlationId }
 
   if (asked.noDevices) {
     const late = await withdraw(apiKey, asked.correlationId)
@@ -688,8 +738,8 @@ const handlePushFirst = async (apiKey, request, project, ident, pushFirstSeconds
   const deadline = Date.now() + cap
   const answer = await pollForAnswer(apiKey, asked.correlationId, deadline)
   if (stopped(answer)) {
-    await withdraw(apiKey, asked.correlationId)
-    return deny(STOP_REASON)
+    const late = await withdraw(apiKey, asked.correlationId)
+    return answeredDuringTheOutage(answer, late) ? fromAnswer(late, request.denied) : deny(STOP_REASON)
   }
   if (answer.answered) return fromAnswer(answer, request.denied)
 
@@ -736,6 +786,15 @@ const reportTelemetry = async (input, source) => {
   } catch { /* Telemetry never blocks an agent. */ }
 }
 
+const theAskSettles = () => Promise.race([Promise.resolve(askInFlight).catch(() => undefined), sleep(ASK_IN_FLIGHT_GRACE_MS)])
+
+const withdrawAndStop = async () => {
+  interrupted = true
+  await theAskSettles()
+  if (activeQuestion) await withdraw(activeQuestion.apiKey, activeQuestion.correlationId)
+  respond(deny(STOP_REASON))
+}
+
 const main = async () => {
   // Backstop: if anything hangs, return "ask" rather than letting the hook time out
 // (which, with failClosed, would block the command).
@@ -743,8 +802,7 @@ setTimeout(async () => {
     if (!activeQuestion) return respond(deny('Pushary could not finish approval safely. Retry the action.'))
     const late = await withdraw(activeQuestion.apiKey, activeQuestion.correlationId)
     respond(late.answered ? fromAnswer(late) : deny('Pushary approval expired or could not be withdrawn safely. Retry the action.'))
-  }, HARD_GUARD_MS - 5_000).unref()
-
+  }, LAST_RESORT_MS).unref()
 
   let input
   try {
@@ -759,6 +817,8 @@ setTimeout(async () => {
     await reportTelemetry(input, 'cursor')
     return respond({})
   }
+
+  for (const signal of INTERRUPTIONS) process.once(signal, withdrawAndStop)
 
   genericToolHook = input.hook_event_name === 'preToolUse'
   const request = describeRequest(input)

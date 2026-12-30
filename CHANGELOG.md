@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.46
+
+- The gate waits up to 10 minutes for your answer instead of 45 seconds, when its hook was registered with the longer limit. The Marketplace plugin registers it with this update. If Pushary's setup installed your hook, run `npx -y pushary@latest setup` once. Until then it keeps waiting 45 seconds.
+- A policy that waits longer than 45 seconds is now followed to its end, including what it does when nobody answers.
+- One failed check for your answer no longer stops the step. After 30 seconds without a reply from Pushary the gate stops, unless you had already answered. A rule that approves when nobody answers never approves after a failed check.
+- When the editor stops the hook, the gate refuses the step and tries to take the question back, so your phone does not keep asking. If the editor ends the hook by force, the question stays open until it expires.
+- With phone calls on, the editor's own prompt waits until a call had time to ring, up to 5 minutes.
+
 ## 0.2.45
 
 - A question somebody else cancelled as the wait ended no longer runs the command under a rule that approves when nobody answers. The gate stops instead.

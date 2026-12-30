@@ -3,23 +3,23 @@
   "hooks": {
     "beforeShellExecution": [
       {
-        "command": "node ./scripts/pushary-gate.mjs",
-        "timeout": 60,
+        "command": "node ./scripts/pushary-gate.mjs --hold-budget=600",
+        "timeout": 600,
         "failClosed": true
       }
     ],
     "beforeMCPExecution": [
       {
-        "command": "node ./scripts/pushary-gate.mjs",
-        "timeout": 60,
+        "command": "node ./scripts/pushary-gate.mjs --hold-budget=600",
+        "timeout": 600,
         "failClosed": true
       }
     ],
     "preToolUse": [
       {
-        "command": "node ./scripts/pushary-gate.mjs",
+        "command": "node ./scripts/pushary-gate.mjs --hold-budget=600",
         "matcher": "Write|Delete|Edit",
-        "timeout": 60,
+        "timeout": 600,
         "failClosed": true
       }
     ],

@@ -124,7 +124,7 @@ Timeout approvals apply only after the configured wait actually elapsed. Short e
 
 On [Pushary for Teams](https://pushary.com/teams?utm_source=github&utm_medium=oss-adapter&utm_campaign=cursor-plugin&utm_content=readme-teams), each person installs the plugin and connects their own Cursor. Their agent's questions go to them. An owner or admin can send a chosen step to someone else with a routing rule in **Policies**, under **Approval routing**, such as `Bash(git push:*)` in the `infra` repository, routed to the Admins role. Cursor's shell commands match `Bash(...)` rules, so the same rule also covers teammates on Claude Code, Codex or Gemini CLI. Whoever answers in the phone app, Mac app or dashboard is recorded by name.
 
-- Cursor gives a hook about 60 seconds, so a lead has to answer within that. If nobody does, the step goes back to Cursor, and a yes given there isn't recorded.
+- The step waits for as long as your rule says, up to almost 10 minutes, so a lead has to answer within that. If nobody does, a shell or MCP call goes back to Cursor, and a yes given there isn't recorded. A file edit is refused.
 - The lock screen only offers deny for a risky step such as a force push or `rm -r`. The Pushary app, 1.0.66 or later, can approve it after Face ID, a fingerprint or the phone's passcode, unless an owner or admin turned on **Risky steps need the keyboard**. Then approve it at the computer the agent runs on.
 
 Team is $59 a month for 5 people, plus $12 for each extra person.
