@@ -456,7 +456,7 @@ const scopeFromVerdict = (verdict) => ({
 
 const commandHead = (command) => redactSecretsForDisplay(command.trim().split(/\s+/).slice(0, 2).join(' ')).slice(0, TOOL_TARGET_MAX)
 
-const askArgs = (request, project, ident) => ({
+const askArgs = (request, project, ident, holdMs) => ({
   question: `${request.prompt}\n\n${redactSecrets(request.display)}`,
   type: 'confirm',
   context: `Cursor agent wants to ${request.verb} in ${project}`,
@@ -477,7 +477,7 @@ const askArgs = (request, project, ident) => ({
   ...localSurfaceHint(),
   wait: false,
   ...HOLD_BUDGET_FIELD,
-  waitEndsAt: new Date(Date.now() + MAX_BLOCK_MS).toISOString(),
+  waitEndsAt: new Date(Date.now() + holdMs).toISOString(),
 })
 
 const launcherIsGone = () => process.platform !== 'win32' && process.ppid !== LAUNCHER_PID
@@ -668,7 +668,7 @@ const handlePushOnly = async (apiKey, request, project, ident, timeoutSeconds, t
   const realMs = ruleWaitMsOf(timeoutSeconds, timeoutAction)
   const cap = Math.min(realMs, MAX_BLOCK_MS)
   let asked
-  const args = { ...askArgs(request, project, ident), requestId: randomUUID(), ...silentRunFieldsOf(timeoutAction, cap) }
+  const args = { ...askArgs(request, project, ident, cap), requestId: randomUUID(), ...silentRunFieldsOf(timeoutAction, cap) }
   try {
     asked = await askUser(apiKey, args)
   } catch (error) {
@@ -714,8 +714,9 @@ const handlePushOnly = async (apiKey, request, project, ident, timeoutSeconds, t
 
 // push_first: race the push for a short window, then fall back to Cursor's prompt.
 const handlePushFirst = async (apiKey, request, project, ident, pushFirstSeconds) => {
+  const cap = Math.min(Math.max(pushFirstSeconds, 1) * 1000, MAX_BLOCK_MS)
   let asked
-  const args = { ...askArgs(request, project, ident), requestId: randomUUID() }
+  const args = { ...askArgs(request, project, ident, cap), requestId: randomUUID() }
   try {
     asked = await askUser(apiKey, args)
   } catch (error) {
@@ -739,7 +740,6 @@ const handlePushFirst = async (apiKey, request, project, ident, pushFirstSeconds
     return handBack(handoffMessage(asked))
   }
 
-  const cap = Math.min(Math.max(pushFirstSeconds, 1) * 1000, MAX_BLOCK_MS)
   const deadline = Date.now() + cap
   const answer = await pollForAnswer(apiKey, asked.correlationId, deadline)
   if (stopped(answer)) {

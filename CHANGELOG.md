@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.49
+
+- The phone now shows how long this rule really waits. After the editor closed the gate by force, a card could look live for up to 10 minutes, even under a 20 second rule.
+
 ## 0.2.48
 
 - Activity reports no longer include your Cursor account email. Cursor adds it to every event it gives the plugin, and Pushary does not use it. If Pushary's setup installed your hook, run `npx -y pushary@latest setup` once after the next `pushary` release to get this.
