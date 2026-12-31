@@ -116,7 +116,7 @@ macOS GUI apps do not read `.zshrc`. If Settings > MCP shows pushary in red afte
 
 ## How the gate decides
 
-The hooks register the supported execution boundaries; your dashboard policy decides which actions need approval. No shell-command regex hides a tool from policy evaluation. Lifecycle hooks report session starts, turn completion, tool results, compaction, and subagent activity.
+The hooks register the supported execution boundaries; your dashboard policy decides which actions need approval. No shell-command regex hides a tool from policy evaluation. Lifecycle hooks report session starts and ends, submitted prompts, turn completion, tool results, compaction, and subagent activity.
 
 Timeout approvals apply only after the configured wait actually elapsed. Short editor hook budgets can end a wait earlier; cancellation is attempted before handoff. An uncertain cancellation denies the action. Local plugin installation does not install hooks into remote or cloud agent environments.
 
@@ -154,7 +154,7 @@ Then reload Cursor with Developer: Reload Window.
 
 ## Security
 
-Your key is read at runtime from `PUSHARY_API_KEY`. The gate script has no dependencies. It sends approval and activity data to pushary.com by default; `PUSHARY_BASE_URL` can change that endpoint. Read `scripts/pushary-gate.mjs` to see exactly what it sends. See `SECURITY.md` for details.
+Your key is read at runtime from `PUSHARY_API_KEY`, or from the plugin `mcp.json` when Pushary's setup wrote it there. The gate script has no dependencies. It sends approval and activity data to pushary.com by default; `PUSHARY_BASE_URL` can change that endpoint. The policy check sends the tool input as it is, so your rules can match it. The questions, notifications and activity reports the script sends have common secret shapes removed first. Read `scripts/pushary-gate.mjs` to see exactly what it sends. See `SECURITY.md` for details.
 
 ## License
 
