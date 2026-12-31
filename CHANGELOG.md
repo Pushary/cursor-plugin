@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.48
+
+- Activity reports no longer include your Cursor account email. Cursor adds it to every event it gives the plugin, and Pushary does not use it. If Pushary's setup installed your hook, run `npx -y pushary@latest setup` once after the next `pushary` release to get this.
+
 ## 0.2.47
 
 - When a policy runs a step because nobody answered, the gate now tells Pushary when that happens. A phone call that would come too late is skipped, and does not count as reaching you.

@@ -13,6 +13,9 @@
 // Run: node --test scripts/pushary-gate.test.mjs
 
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
+import { fileURLToPath } from 'node:url'
 import { describe, it } from 'node:test'
 import { describeRequest, normalizeRepoRemote, redactSecrets, timeoutActionWithoutLocalPrompt } from './pushary-gate.mjs'
 
@@ -155,4 +158,49 @@ describe('a rule that approves on timeout, for a file hook with no prompt of its
       assert.equal(timeoutActionWithoutLocalPrompt({ mode: 'push_first', timeoutAction }), timeoutAction)
     }
   })
+})
+
+const GATE_SCRIPT = fileURLToPath(new URL('./pushary-gate.mjs', import.meta.url))
+
+const requestsSentFor = async (event) => {
+  const requests = []
+  const server = createServer(async (request, response) => {
+    let body = ''
+    for await (const chunk of request) body += chunk
+    requests.push({ path: request.url, body: JSON.parse(body) })
+    response.end('{}')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const gate = spawn(process.execPath, [GATE_SCRIPT], {
+      env: { ...process.env, PUSHARY_BASE_URL: `http://127.0.0.1:${server.address().port}`, PUSHARY_API_KEY: 'pk_ab.cd' },
+      stdio: ['pipe', 'ignore', 'ignore'],
+    })
+    const exited = new Promise((resolve) => gate.on('close', resolve))
+    gate.stdin.end(JSON.stringify(event))
+    await exited
+  } finally {
+    server.close()
+  }
+  return requests
+}
+
+describe('activity reports', () => {
+  const ACCOUNT_EMAIL = 'jo@example.com'
+  const REPORTED_EVENTS = ['postToolUse', 'stop', 'sessionStart', 'sessionEnd', 'beforeSubmitPrompt', 'preCompact', 'subagentStart', 'subagentStop']
+
+  for (const name of REPORTED_EVENTS) {
+    it(`leaves the account email out of ${name} and keeps the rest`, async () => {
+      const requests = await requestsSentFor({
+        hook_event_name: name, conversation_id: 'c1', user_email: ACCOUNT_EMAIL, userEmail: ACCOUNT_EMAIL,
+        prompt: 'fix the build', workspace_roots: ['/w'], model: 'm',
+      })
+      assert.equal(requests.length, 1)
+      assert.equal(requests[0].path, '/api/agent/hook')
+      assert.ok(!JSON.stringify(requests[0]).includes(ACCOUNT_EMAIL))
+      assert.deepEqual(JSON.parse(requests[0].body.envelopes[0].payload), {
+        hook_event_name: name, conversation_id: 'c1', prompt: 'fix the build', workspace_roots: ['/w'], model: 'm',
+      })
+    })
+  }
 })

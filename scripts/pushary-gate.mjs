@@ -770,11 +770,16 @@ const handleNotifyOnly = async (apiKey, request, project, ident) => {
 
 const TELEMETRY_EVENTS = ["postToolUse", "stop", "sessionStart", "sessionEnd", "beforeSubmitPrompt", "preCompact", "subagentStart", "subagentStop"]
 
+const ACCOUNT_EMAIL_FIELDS = new Set(['user_email', 'userEmail'])
+
+const withoutAccountEmail = (event) =>
+  Object.fromEntries(Object.entries(event).filter(([field]) => !ACCOUNT_EMAIL_FIELDS.has(field)))
+
 const reportTelemetry = async (input, source) => {
   const apiKey = resolveApiKey()
   if (!apiKey) return
   const sentAt = new Date().toISOString()
-  const payload = JSON.stringify(input, (_key, value) => typeof value === 'string' ? redactSecretsDeep(value) : value)
+  const payload = JSON.stringify(withoutAccountEmail(input), (_key, value) => typeof value === 'string' ? redactSecretsDeep(value) : value)
   if (Buffer.byteLength(payload) > 262144) return
   const hash = value => createHash('sha256').update(value).digest('hex')
   const sessionId = input.session_id ?? input.sessionId ?? input.conversation_id ?? ''

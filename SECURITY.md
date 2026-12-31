@@ -34,11 +34,12 @@ question also carries the repository address and, for a file change, the file's 
 context compaction, subagent start and stop, and finished turn. Tool results include tools the gate
 does not check, such as file reads.
 
-Each report contains the whole event Cursor gives the hook. That includes your prompt text, the input
-and output of tools and, when Cursor provides them, **your Cursor account email**, the model name, the
+Each report contains the event Cursor gives the hook, without your Cursor account email. That includes
+your prompt text, the input and output of tools and, when Cursor provides them, the model name, the
 workspace folder paths and the path of the conversation transcript file. Secrets it recognises are
-removed first; the email and the paths are not. A report also carries the working directory, the
-repository address and a machine id. An event larger than 256 KB is not sent.
+removed first; the paths are not. A report also carries the working directory, the repository address
+and a machine id. An event larger than 256 KB is not sent. Versions before 0.2.48 also sent the
+account email when Cursor provided it.
 
 The machine id is the random id that Pushary's own setup stores in `~/.pushary/machine-id`. Without
 that file it is the first 8 hex characters of a SHA-256 of your hostname, never the hostname itself.
